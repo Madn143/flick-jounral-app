@@ -18,6 +18,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, { FadeInRight } from 'react-native-reanimated';
+import { Image } from 'expo-image';
 
 interface UserProfile {
   uid: string;
@@ -25,6 +26,8 @@ interface UserProfile {
   displayName: string;
   username: string;
   visibility: 'PRIVATE' | 'PUBLIC' | 'PROTECTED';
+  avatarUrl?: string | null;
+  shortBio?: string | null;
 }
 
 export default function SearchUsers() {
@@ -145,18 +148,32 @@ export default function SearchUsers() {
                       className="flex-row items-center bg-gray-900/60 border border-gray-800/80 rounded-2xl p-3 mb-3 active:bg-gray-900"
                     >
                       {/* Avatar */}
-                      <View className="bg-yellow-500 rounded-full w-11 h-11 justify-center items-center mr-3.5">
-                        <Text className="text-black text-lg font-bold">{initials}</Text>
-                      </View>
+                      {item.avatarUrl ? (
+                        <Image
+                          source={{ uri: item.avatarUrl }}
+                          style={{ width: 44, height: 44 }}
+                          className="rounded-full mr-3.5"
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <View className="bg-yellow-500 rounded-full w-11 h-11 justify-center items-center mr-3.5">
+                          <Text className="text-black text-lg font-bold">{initials}</Text>
+                        </View>
+                      )}
 
                       {/* Info */}
-                      <View className="flex-1 justify-center">
+                      <View className="flex-1 justify-center pr-2">
                         <Text className="text-white font-bold text-base leading-snug">
                           {item.displayName}
                         </Text>
                         <Text className="text-gray-400 text-xs mt-0.5">
                           @{item.username}
                         </Text>
+                        {item.shortBio ? (
+                          <Text className="text-gray-500 text-xs mt-1" numberOfLines={1}>
+                            {item.shortBio}
+                          </Text>
+                        ) : null}
                       </View>
 
                       {/* Visibility Badge */}

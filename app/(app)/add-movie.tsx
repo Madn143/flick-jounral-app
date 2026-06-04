@@ -9,17 +9,25 @@ import {
   KeyboardAvoidingView,
   Platform,
   Switch,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useMovies } from '@/hooks/useMovies';
+import { useAuth } from '@/context/AuthContext';
 import { StarRating } from '@/components/StarRating';
 import { TmdbMovie, MappedMovieDetail } from '@/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import { searchMovies, getMovieDetails } from '@/lib/tmdb';
 import { useDebounce } from '@/hooks/useDebounce';
+import { ChevronLeft } from 'lucide-react-native';
+import { Audio } from 'expo-av';
+import * as ImagePicker from 'expo-image-picker';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { storage } from '@/lib/firebase';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -63,9 +71,18 @@ function SkeletonItem() {
 export default function AddMovie() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { addMovie } = useMovies();
+  const { user } = useAuth();
+  const { search } = useLocalSearchParams<{ search?: string }>();
+  const { addMovie, updateMovie } = useMovies();
 
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (search) {
+      setSearchQuery(search);
+    }
+  }, [search]);
+
   const [searchResults, setSearchResults] = useState<TmdbMovie[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedMovie, setSelectedMovie] = useState<MappedMovieDetail | null>(null);
@@ -73,6 +90,13 @@ export default function AddMovie() {
   const [review, setReview] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
   const [error, setError] = useState('');
+
+  // Private Memories States
+  const [memoryText, setMemoryText] = useState('');
+  const [memoryPhotos, setMemoryPhotos] = useState<string[]>([]);
+  const [recording, setRecording] = useState<Audio.Recording | null>(null);
+  const [voiceNoteUri, setVoiceNoteUri] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
 
   const debouncedQuery = useDebounce(searchQuery, 500);
 
@@ -109,6 +133,9 @@ export default function AddMovie() {
       setRating(0);
       setReview('');
       setIsFavorite(false);
+      setMemoryText('');
+      setMemoryPhotos([]);
+      setVoiceNoteUri(null);
     } catch (err) {
       setError('Failed to fetch movie details');
     } finally {
@@ -116,9 +143,82 @@ export default function AddMovie() {
     }
   };
 
+  const handlePickPhotos = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'We need storage permissions to attach photos.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled) {
+        const newUris = result.assets.map((asset) => asset.uri);
+        setMemoryPhotos((prev) => [...prev, ...newUris]);
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert('Error', 'Failed to pick photos');
+    }
+  };
+
+  const handleRemovePhoto = (indexToRemove: number) => {
+    setMemoryPhotos((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleStartRecording = async () => {
+    try {
+      const permission = await Audio.requestPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Permission Denied', 'Please grant microphone access to record voice notes.');
+        return;
+      }
+
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+      });
+
+      const { recording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      setRecording(recording);
+      setIsRecording(true);
+    } catch (err) {
+      console.error('Failed to start recording', err);
+      Alert.alert('Error', 'Failed to start recording');
+    }
+  };
+
+  const handleStopRecording = async () => {
+    if (!recording) return;
+    try {
+      setIsRecording(false);
+      await recording.stopAndUnloadAsync();
+      const uri = recording.getURI();
+      setVoiceNoteUri(uri);
+      setRecording(null);
+    } catch (err) {
+      console.error('Failed to stop recording', err);
+    }
+  };
+
+  const handleRemoveVoiceNote = () => {
+    setVoiceNoteUri(null);
+  };
+
   const handleAddMovie = async () => {
     if (!selectedMovie || rating === 0) {
       setError('Please select a rating before adding');
+      return;
+    }
+    if (!user) {
+      setError('Not authenticated');
       return;
     }
 
@@ -127,7 +227,8 @@ export default function AddMovie() {
       const runtime = parseInt(selectedMovie.Runtime, 10) || null;
       const genre = selectedMovie.Genre?.split(',')[0].trim() || selectedMovie.Genre;
 
-      await addMovie({
+      // 1. Add movie first to get generated ID
+      const movieId = await addMovie({
         title: selectedMovie.Title,
         year: parseInt(selectedMovie.Year, 10) || null,
         poster: selectedMovie.Poster !== 'N/A' ? selectedMovie.Poster : null,
@@ -137,10 +238,46 @@ export default function AddMovie() {
         rating,
         review: review || null,
         isFavorite,
+        memoryText: memoryText.trim() || null,
+        memoryPhotos: [],
+        voiceNoteUrl: null,
       });
+
+      // 2. Upload photo attachments if any
+      let photoUrls: string[] = [];
+      if (memoryPhotos.length > 0) {
+        photoUrls = await Promise.all(
+          memoryPhotos.map(async (uri, index) => {
+            const response = await fetch(uri);
+            const blob = await response.blob();
+            const fileRef = ref(storage, `users/${user.uid}/memories/${movieId}/photo_${index}.jpg`);
+            await uploadBytes(fileRef, blob);
+            return await getDownloadURL(fileRef);
+          })
+        );
+      }
+
+      // 3. Upload voice note if any
+      let voiceUrl: string | null = null;
+      if (voiceNoteUri) {
+        const response = await fetch(voiceNoteUri);
+        const blob = await response.blob();
+        const fileRef = ref(storage, `users/${user.uid}/memories/${movieId}/voice_note.m4a`);
+        await uploadBytes(fileRef, blob);
+        voiceUrl = await getDownloadURL(fileRef);
+      }
+
+      // 4. Update the movie with the firebase storage urls
+      if (photoUrls.length > 0 || voiceUrl) {
+        await updateMovie(movieId, {
+          memoryPhotos: photoUrls,
+          voiceNoteUrl: voiceUrl,
+        });
+      }
 
       router.back();
     } catch (err) {
+      console.error(err);
       setError('Failed to add movie');
     } finally {
       setLoading(false);
@@ -155,6 +292,9 @@ export default function AddMovie() {
     setSearchQuery('');
     setSearchResults([]);
     setError('');
+    setMemoryText('');
+    setMemoryPhotos([]);
+    setVoiceNoteUri(null);
   };
 
   return (
@@ -168,7 +308,15 @@ export default function AddMovie() {
           className="px-4 pb-4"
           keyboardShouldPersistTaps="handled"
         >
-          <Text className="text-white text-3xl font-bold mb-6">Add Movie</Text>
+          <View className="flex-row items-center mb-6">
+            <Pressable
+              onPress={() => router.back()}
+              className="bg-gray-900 rounded-full p-2.5 mr-3 border border-gray-800"
+            >
+              <ChevronLeft size={20} color="#D4AF37" />
+            </Pressable>
+            <Text className="text-white text-3xl font-bold">Add Movie</Text>
+          </View>
 
           {error && (
             <View className="bg-red-900 rounded-xl p-3 mb-4">
@@ -184,7 +332,7 @@ export default function AddMovie() {
                 onChangeText={setSearchQuery}
                 placeholder="Movie title..."
                 placeholderTextColor="#9CA3AF"
-                className="bg-gray-900 text-white rounded-xl p-3 border border-gray-700 mb-4"
+                className="bg-gray-900 text-white rounded-xl p-3 border border-gray-700 mb-4 font-medium text-sm"
                 editable={!loading}
               />
 
@@ -272,13 +420,13 @@ export default function AddMovie() {
 
               {/* Review */}
               <View className="mb-6">
-                <Text className="text-white font-semibold mb-2">Your Review</Text>
+                <Text className="text-white font-semibold mb-2">Your Review (Public)</Text>
                 <TextInput
                   value={review}
                   onChangeText={setReview}
                   placeholder="What did you think?"
                   placeholderTextColor="#9CA3AF"
-                  className="bg-gray-900 text-white rounded-xl p-3 border border-gray-700"
+                  className="bg-gray-900 text-white rounded-xl p-3 border border-gray-700 font-medium text-sm"
                   multiline
                   numberOfLines={4}
                   editable={!loading}
@@ -297,12 +445,85 @@ export default function AddMovie() {
                 />
               </View>
 
+              {/* Private Memories (Private to User) */}
+              <Text className="text-yellow-500 font-bold text-lg mb-3">🔒 Private Memories</Text>
+              <View className="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 mb-6">
+                <Text className="text-gray-400 text-xs mb-2 uppercase tracking-wider font-semibold">Memory Notes</Text>
+                <TextInput
+                  value={memoryText}
+                  onChangeText={setMemoryText}
+                  placeholder="Record your personal memories, who you watched it with, or how it made you feel..."
+                  placeholderTextColor="#9CA3AF"
+                  className="bg-black/50 text-white rounded-xl p-3 border border-gray-800 mb-4 font-medium text-sm min-h-[80px]"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  editable={!loading}
+                />
+
+                {/* Photos attachment */}
+                <Text className="text-gray-400 text-xs mb-2 uppercase tracking-wider font-semibold">Photos</Text>
+                <View className="flex-row flex-wrap gap-2 mb-4">
+                  {memoryPhotos.map((uri, index) => (
+                    <View key={index} className="relative w-16 h-16 rounded-xl overflow-hidden border border-gray-800">
+                      <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                      <Pressable
+                        onPress={() => handleRemovePhoto(index)}
+                        className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5"
+                      >
+                        <MaterialCommunityIcons name="close-circle" size={16} color="#EF4444" />
+                      </Pressable>
+                    </View>
+                  ))}
+                  <Pressable
+                    onPress={handlePickPhotos}
+                    className="w-16 h-16 rounded-xl bg-black/50 border border-dashed border-gray-805 justify-center items-center active:bg-black/80"
+                  >
+                    <MaterialCommunityIcons name="image-plus" size={20} color="#D4AF37" />
+                  </Pressable>
+                </View>
+
+                {/* Voice notes attachment */}
+                <Text className="text-gray-400 text-xs mb-2 uppercase tracking-wider font-semibold">Voice Note</Text>
+                {voiceNoteUri ? (
+                  <View className="flex-row items-center justify-between bg-black/50 border border-gray-800 rounded-xl p-3 mb-2">
+                    <View className="flex-row items-center">
+                      <MaterialCommunityIcons name="microphone" size={18} color="#D4AF37" className="mr-2" />
+                      <Text className="text-white text-xs font-semibold">Voice Note Recorded</Text>
+                    </View>
+                    <Pressable onPress={handleRemoveVoiceNote} className="p-1">
+                      <MaterialCommunityIcons name="trash-can-outline" size={18} color="#EF4444" />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPressIn={handleStartRecording}
+                    onPressOut={handleStopRecording}
+                    className={`flex-row items-center justify-center border rounded-xl py-3 mb-2 ${
+                      isRecording
+                        ? 'bg-red-950/30 border-red-500'
+                        : 'bg-black/50 border-gray-800 active:bg-black/80'
+                    }`}
+                  >
+                    <MaterialCommunityIcons
+                      name={isRecording ? 'record' : 'microphone'}
+                      size={18}
+                      color={isRecording ? '#EF4444' : '#D4AF37'}
+                      className="mr-2"
+                    />
+                    <Text className={`text-xs font-bold ${isRecording ? 'text-red-500' : 'text-gray-400'}`}>
+                      {isRecording ? 'Recording... Release to Stop' : 'Hold to Record Voice Note'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+
               {/* Action Buttons */}
               <Pressable
                 onPress={handleAddMovie}
                 disabled={loading || rating === 0}
                 className={`rounded-xl py-3 mb-3 active:opacity-75 ${
-                  loading || rating === 0 ? 'bg-gray-600' : 'bg-yellow-500'
+                  loading || rating === 0 ? 'bg-gray-605' : 'bg-yellow-500'
                 }`}
               >
                 {loading ? (
@@ -326,4 +547,3 @@ export default function AddMovie() {
     </LinearGradient>
   );
 }
-

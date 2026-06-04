@@ -17,6 +17,95 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
 import { Movie } from '@/types';
+import { ChevronLeft } from 'lucide-react-native';
+import { Audio } from 'expo-av';
+
+function formatTime(millis: number) {
+  if (isNaN(millis) || millis < 0) return '0:00';
+  const totalSeconds = Math.floor(millis / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+}
+
+function AudioPlayer({ uri }: { uri: string }) {
+  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  const onPlaybackStatusUpdate = (status: any) => {
+    if (status.isLoaded) {
+      setPosition(status.positionMillis);
+      setDuration(status.durationMillis);
+      setIsPlaying(status.isPlaying);
+      if (status.didJustFinish) {
+        setIsPlaying(false);
+        setPosition(0);
+      }
+    }
+  };
+
+  const handlePlayPause = async () => {
+    try {
+      if (sound) {
+        if (isPlaying) {
+          await sound.pauseAsync();
+        } else {
+          await sound.playAsync();
+        }
+      } else {
+        const { sound: newSound } = await Audio.Sound.createAsync(
+          { uri },
+          { shouldPlay: true },
+          onPlaybackStatusUpdate
+        );
+        setSound(newSound);
+      }
+    } catch (err) {
+      console.error('Audio playback error', err);
+    }
+  };
+
+  useEffect(() => {
+    return sound
+      ? () => {
+          sound.unloadAsync();
+        }
+      : undefined;
+  }, [sound]);
+
+  const progress = duration > 0 ? position / duration : 0;
+
+  return (
+    <View className="flex-row items-center bg-black/50 border border-gray-850 rounded-xl p-3.5">
+      <Pressable onPress={handlePlayPause} className="bg-yellow-500 rounded-full p-2 shadow active:opacity-75 mr-3.5">
+        <MaterialCommunityIcons
+          name={isPlaying ? 'pause' : 'play'}
+          size={18}
+          color="#000"
+        />
+      </Pressable>
+
+      <View className="flex-1">
+        <View className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
+          <View
+            style={{ width: `${progress * 100}%` }}
+            className="h-full bg-yellow-500 rounded-full"
+          />
+        </View>
+        <View className="flex-row justify-between mt-1">
+          <Text className="text-gray-500 text-[10px] font-semibold">
+            {formatTime(position)}
+          </Text>
+          <Text className="text-gray-500 text-[10px] font-semibold">
+            {formatTime(duration)}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function MovieDetail() {
   const insets = useSafeAreaInsets();
@@ -158,6 +247,11 @@ export default function MovieDetail() {
           headerStyle: { backgroundColor: '#0a0a0a' },
           headerTintColor: '#D4AF37',
           headerTitleStyle: { color: '#ffffff' },
+          headerLeft: () => (
+            <Pressable onPress={() => router.back()} className="mr-3 p-1">
+              <ChevronLeft size={24} color="#D4AF37" />
+            </Pressable>
+          ),
         }}
       />
 
@@ -234,7 +328,7 @@ export default function MovieDetail() {
               onChangeText={setReview}
               placeholder="Update your review..."
               placeholderTextColor="#9CA3AF"
-              className="bg-gray-800 text-white rounded-lg p-3 border border-gray-700 mb-4"
+              className="bg-gray-800 text-white rounded-lg p-3 border border-gray-700 mb-4 font-medium text-sm"
               multiline
               numberOfLines={4}
               editable={!loading}
@@ -283,8 +377,48 @@ export default function MovieDetail() {
 
             {movie.review && (
               <View className="mt-4">
-                <Text className="text-gray-400 text-sm mb-2">Your Review</Text>
-                <Text className="text-white">{movie.review}</Text>
+                <Text className="text-gray-400 text-sm mb-2">User Review</Text>
+                <Text className="text-white leading-relaxed">{movie.review}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Private Memories Section (Visible only to the Owner) */}
+        {isOwner && (movie.memoryText || (movie.memoryPhotos && movie.memoryPhotos.length > 0) || movie.voiceNoteUrl) && (
+          <View className="bg-gray-900 rounded-lg p-4 mb-6 border border-gray-800">
+            <Text className="text-yellow-500 font-bold text-base mb-4 flex-row items-center">
+              🔒 Private Memories
+            </Text>
+
+            {movie.memoryText && (
+              <View className="mb-4">
+                <Text className="text-gray-400 text-xs mb-1.5 uppercase font-semibold">Memory Notes</Text>
+                <Text className="text-white text-sm leading-relaxed">{movie.memoryText}</Text>
+              </View>
+            )}
+
+            {movie.memoryPhotos && movie.memoryPhotos.length > 0 && (
+              <View className="mb-4">
+                <Text className="text-gray-400 text-xs mb-2.5 uppercase font-semibold">Photos</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {movie.memoryPhotos.map((photoUrl, index) => (
+                    <Image
+                      key={index}
+                      source={{ uri: photoUrl }}
+                      style={{ width: 110, height: 110 }}
+                      className="rounded-xl mr-2.5 border border-gray-800"
+                      contentFit="cover"
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            {movie.voiceNoteUrl && (
+              <View className="mb-1">
+                <Text className="text-gray-400 text-xs mb-2.5 uppercase font-semibold">Voice Note</Text>
+                <AudioPlayer uri={movie.voiceNoteUrl} />
               </View>
             )}
           </View>

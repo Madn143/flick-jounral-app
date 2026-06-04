@@ -38,12 +38,13 @@ export const useMovies = () => {
   const addMovie = async (movieData: Omit<Movie, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => {
     if (!user) throw new Error('Not authenticated');
     const moviesRef = collection(db, 'users', user.uid, 'movies');
-    await addDoc(moviesRef, {
+    const docRef = await addDoc(moviesRef, {
       ...movieData,
       userId: user.uid,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
+    return docRef.id;
   };
 
   const updateMovie = async (movieId: string, updates: Partial<Movie>) => {

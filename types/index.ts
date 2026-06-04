@@ -12,6 +12,9 @@ export interface Movie {
   isFavorite: boolean;
   createdAt: string;
   updatedAt: string;
+  memoryText?: string | null;
+  memoryPhotos?: string[] | null;
+  voiceNoteUrl?: string | null;
 }
 
 export interface OmdbSearchResult {

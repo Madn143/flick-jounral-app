@@ -219,3 +219,113 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
     throw error;
   }
 }
+
+const staticRecommendations: { [key: string]: Array<{ title: string; year: string }> } = {
+  Action: [
+    { title: 'Die Hard', year: '1988' },
+    { title: 'Mad Max: Fury Road', year: '2015' },
+    { title: 'John Wick', year: '2014' },
+  ],
+  Drama: [
+    { title: 'The Shawshank Redemption', year: '1994' },
+    { title: 'Forrest Gump', year: '1994' },
+    { title: 'The Green Mile', year: '1999' },
+  ],
+  Comedy: [
+    { title: 'The Grand Budapest Hotel', year: '2014' },
+    { title: 'Superbad', year: '2007' },
+    { title: 'Knives Out', year: '2019' },
+  ],
+  Horror: [
+    { title: 'The Shining', year: '1980' },
+    { title: 'Hereditary', year: '2018' },
+    { title: 'Get Out', year: '2017' },
+  ],
+  Sci_Fi: [
+    { title: 'Inception', year: '2010' },
+    { title: 'Interstellar', year: '2014' },
+    { title: 'The Matrix', year: '1999' },
+  ],
+  Romance: [
+    { title: 'The Notebook', year: '2004' },
+    { title: 'Titanic', year: '1997' },
+    { title: 'La La Land', year: '2016' },
+  ],
+};
+
+export async function getRecommendationsByGenre(genre: string): Promise<TmdbMovie[]> {
+  if (!TMDB_API_KEY) {
+    const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
+    const staticList = staticRecommendations[genre.replace(/[- ]/g, '_')] || [];
+    if (OMDB_API_KEY && staticList.length > 0) {
+      try {
+        const results = await Promise.all(
+          staticList.map(async (item) => {
+            const url = `https://www.omdbapi.com/?apikey=${OMDB_API_KEY}&t=${encodeURIComponent(item.title)}&y=${item.year}&type=movie`;
+            const response = await fetch(url);
+            if (!response.ok) return null;
+            const data = await response.json();
+            if (data.Response === 'True') {
+              return {
+                id: data.imdbID,
+                title: data.Title,
+                release_date: data.Year,
+                poster_path: data.Poster !== 'N/A' ? data.Poster : null,
+                overview: data.Plot,
+              };
+            }
+            return null;
+          })
+        );
+        return results.filter(Boolean) as TmdbMovie[];
+      } catch (err) {
+        console.error('Failed fetching static recommendations from OMDB:', err);
+      }
+    }
+    // Final fallback to mock movies
+    return MOCK_MOVIES.filter(m => m.genres?.some(g => g.name.toLowerCase() === genre.toLowerCase())).map(m => ({
+      id: m.id,
+      title: m.title,
+      release_date: m.release_date,
+      poster_path: m.poster_path,
+      overview: m.overview,
+    }));
+  }
+
+  // TMDB API path
+  try {
+    const genreMap: { [key: string]: number } = {
+      Action: 28,
+      Adventure: 12,
+      Animation: 16,
+      Comedy: 35,
+      Crime: 80,
+      Documentary: 99,
+      Drama: 18,
+      Family: 10751,
+      Fantasy: 14,
+      History: 36,
+      Horror: 27,
+      Music: 10402,
+      Mystery: 9648,
+      Romance: 10749,
+      Science_Fiction: 878,
+      Sci_Fi: 878,
+      Thriller: 53,
+      War: 10752,
+      Western: 37,
+    };
+    const key = genre.replace(/[- ]/g, '_');
+    const genreId = genreMap[key] || genreMap[genre];
+    if (!genreId) return [];
+
+    const url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&with_genres=${genreId}&language=en-US&sort_by=popularity.desc&page=1`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('TMDB discover response not ok');
+    const data = await response.json();
+    return data.results || [];
+  } catch (err) {
+    console.error('TMDB discover failed:', err);
+    return [];
+  }
+}
