@@ -1,0 +1,118 @@
+========================================================================
+🎬 FLICK JOURNAL MOBILE APP — COMPLETE APP SPECIFICATION
+========================================================================
+
+An elegant React Native Expo mobile application designed to document, rate, and manage your personal movie logs. It features dark themed aesthetics, rich analytics, OMDB movie integration, and multi-platform support.
+
+------------------------------------------------------------------------
+📂 APP ARCHITECTURE & FILE TREE
+------------------------------------------------------------------------
+movie-journal-app/
+├── app/                         # Expo Router (File-based Routing)
+│   ├── (app)/                   # Protected routes for authenticated users
+│   │   ├── _layout.tsx          # App tabs navigation layout
+│   │   ├── add-movie.tsx        # Screen to log and rate a new movie
+│   │   ├── dashboard.tsx        # Main feed displaying logged movies & search
+│   │   ├── profile.tsx          # Profile screen showing user summary stats
+│   │   ├── recommendations.tsx  # Recommended movies feed
+│   │   └── settings.tsx         # Account preferences & sign-out options
+│   ├── (auth)/                  # Public authentication screens
+│   │   ├── _layout.tsx          # Auth stack navigation layout
+│   │   ├── forgot-password.tsx  # Email password reset screen
+│   │   ├── sign-in.tsx          # Sign-in screen (Google & Email/Password)
+│   │   └── sign-up.tsx          # Sign-up screen (Google & Email/Password)
+│   ├── movie/
+│   │   └── [id].tsx             # Dynamic movie details, rating & review view
+│   ├── _layout.tsx              # Root layouts wrapping app with global providers
+│   └── index.tsx                # App landing page & authentication gateway
+├── assets/                      # Application icons and splash screen media
+├── components/                  # Reusable UI component elements
+│   ├── MovieCard.tsx            # Renders a movie summary in the dashboard grid
+│   ├── StarRating.tsx           # Rating selector/displayer (1-5 stars)
+│   └── StatsCard.tsx            # Simple stats layout used in the profile dashboard
+├── context/
+│   └── AuthContext.tsx          # Handles user session state and Firebase Auth integration
+├── hooks/
+│   └── useMovies.ts             # React Query hook managing movie lists & operations on Firestore
+├── lib/
+│   └── firebase.ts              # Initializes Firebase Client SDK & Auth persistence
+├── global.css                   # Global styles importing Tailwind CSS classes
+├── metro.config.js              # Bundler configs resolving Firebase CJS & NativeWind
+├── migrate-to-firebase.js       # Admin migration script (Supabase user/movie JSON -> Firebase)
+├── tailwind.config.js           # NativeWind/Tailwind presets and folder scoping configs
+└── tsconfig.json                # TypeScript compilation paths and module configurations
+
+------------------------------------------------------------------------
+📱 SCREEN-BY-SCREEN FUNCTIONALITY & FEATURE MAP
+------------------------------------------------------------------------
+
+1. ROOT ROUTER & INITIAL GATEWAY (app/index.tsx)
+   - Checks user authentication status from Firebase Auth.
+   - Automatically routes logged-in users to the Dashboard screen.
+   - Unauthenticated users see the landing page showcasing app capabilities with buttons to Create Account or Sign In.
+
+2. AUTHENTICATION FLOW (app/(auth)/...)
+   - Sign In (sign-in.tsx):
+     * Input fields for Email and Password with inline validation.
+     * Integrated "Continue with Google" native sign-in button.
+     * Firebase Auth error handling with custom warnings (e.g., incorrect password, invalid email).
+     * Link to Forgot Password screen.
+   - Sign Up (sign-up.tsx):
+     * Account registration with Email, Password, and Password confirmation validation.
+     * Google Sign-up support.
+     * Enforces a minimum password length of 6 characters.
+   - Forgot Password (forgot-password.tsx):
+     * Triggers Firebase's standard password reset email to allow recovery.
+
+3. DASHBOARD MAIN TAB (app/(app)/dashboard.tsx)
+   - Movie Grid / Feed:
+     * Lists all logged movie reviews in a grid format using the `MovieCard` component.
+     * Filter system: Quick toggle between "All Movies" and "Favorites Only".
+     * Search bar: Filters local entries dynamically by movie title.
+     * Pull-to-refresh mechanism to sync database records in real-time.
+   - Analytics Overview:
+     * Displays 4 key statistics cards at the top using `StatsCard`:
+       1. Total Movies Logged
+       2. Average User Rating (calculated dynamically)
+       3. Total Hours Watched (based on movie runtimes)
+       4. Favorite Movies Count
+
+4. ADD MOVIE ENTRY TAB (app/(app)/add-movie.tsx)
+   - OMDB Integration:
+     * Interactive search bar querying the external OMDB API by title.
+     * Auto-populates fields like Title, Release Year, Plot summary, Runtime, and Poster artwork when a movie is selected.
+   - Log Form:
+     * Interactive star rating selector (1 to 5 stars) using the `StarRating` component.
+     * Text area for writing custom movie reviews.
+     * Toggle switch to flag the entry as a Favorite.
+     * Saves entries safely inside the user's Firestore collection.
+
+5. MOVIE DETAIL VIEW (app/movie/[id].tsx)
+   - Renders detail views for specific movie entries.
+   - Displays full plot details, release year, genre tags, and runtime.
+   - Displays user rating and review text.
+   - Editing and Deleting:
+     * Allows editing of existing reviews, ratings, and favorite flags.
+     * Clean delete action to safely remove the movie from Firestore with confirmation alerts.
+
+6. RECOMMENDATIONS TAB (app/(app)/recommendations.tsx)
+   - Recommends movies based on the user's logged genres.
+   - Analyzes logged movie genres and suggests new high-rated titles from similar genres to watch and log next.
+
+7. PROFILE SCREEN (app/(app)/profile.tsx)
+   - Summarizes user info (display name, email, avatar).
+   - Shows the account creation date.
+   - Includes aggregate stats of logged movie activities.
+
+8. SETTINGS & APP ACTIONS (app/(app)/settings.tsx)
+   - Interactive options toggles (push notifications toggles, theme settings).
+   - Direct button to securely Sign Out of the current session, clearing memory/AsyncStorage auth state and redirecting back to the auth gateway.
+
+------------------------------------------------------------------------
+🛠️ CORE STACK & INTEGRATIONS
+------------------------------------------------------------------------
+- Front-End Framework: React Native with Expo SDK 54 (Expo Router v3).
+- State & Data Fetching: TanStack React Query v5 (ensures smooth caching, automatic refetching, and state management).
+- Styling & Theming: Tailwind CSS (NativeWind v4) providing an immersive dark theme layout with clean gold accents (#D4AF37).
+- Persistent Session Persistence: `@react-native-async-storage/async-storage` integration keeping user logs active across restarts.
+- Backend Services: Firebase Auth (Identity Management) and Firebase Firestore (NoSQL Document Store).
