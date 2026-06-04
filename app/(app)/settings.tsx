@@ -104,7 +104,8 @@ export default function Settings() {
     if (!user) return;
 
     if (newVisibility === 'PROTECTED' && !currentPinSet && pin.length !== 4) {
-      Alert.alert('PIN Required', 'Please enter a 4-digit PIN to enable Protected visibility.');
+      setVisibility('PROTECTED');
+      Alert.alert('PIN Required', 'Please set a 4-digit PIN below to enable Protected visibility.');
       return;
     }
 

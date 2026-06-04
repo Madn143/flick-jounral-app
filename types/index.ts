@@ -35,7 +35,7 @@ export interface OmdbMovieDetail {
 }
 
 export interface TmdbMovie {
-  id: number;
+  id: number | string;
   title: string;
   release_date?: string;
   poster_path?: string | null;
@@ -43,7 +43,7 @@ export interface TmdbMovie {
 }
 
 export interface TmdbMovieDetail {
-  id: number;
+  id: number | string;
   title: string;
   release_date?: string;
   poster_path?: string | null;

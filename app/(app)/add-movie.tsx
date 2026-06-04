@@ -98,7 +98,7 @@ export default function AddMovie() {
     performSearch();
   }, [debouncedQuery]);
 
-  const fetchMovieDetails = async (tmdbID: number) => {
+  const fetchMovieDetails = async (tmdbID: number | string) => {
     setLoading(true);
     setError('');
     try {
@@ -207,7 +207,11 @@ export default function AddMovie() {
                   >
                     {item.poster_path ? (
                       <Image
-                        source={{ uri: `https://image.tmdb.org/t/p/w185${item.poster_path}` }}
+                        source={{
+                          uri: item.poster_path.startsWith('http')
+                            ? item.poster_path
+                            : `https://image.tmdb.org/t/p/w185${item.poster_path}`,
+                        }}
                         style={{ width: 50, height: 75 }}
                         contentFit="cover"
                         transition={300}

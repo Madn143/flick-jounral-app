@@ -40,6 +40,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "7ada20ca-067c-4bf4-bd6d-17f0b0a4404e"
+      }
     }
   }
 }

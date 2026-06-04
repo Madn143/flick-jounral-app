@@ -1,5 +1,5 @@
 export interface TmdbMovie {
-  id: number;
+  id: number | string;
   title: string;
   release_date?: string;
   poster_path?: string | null;
@@ -7,7 +7,7 @@ export interface TmdbMovie {
 }
 
 export interface TmdbMovieDetail {
-  id: number;
+  id: number | string;
   title: string;
   release_date?: string;
   poster_path?: string | null;
@@ -108,8 +108,30 @@ export async function searchMovies(query: string): Promise<TmdbMovie[]> {
   }
 
   if (!TMDB_API_KEY) {
-    console.warn('TMDB_API_KEY is not set. Using local mock fallback.');
-    // Simple filter simulating typo-tolerant search
+    const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
+    if (OMDB_API_KEY) {
+      console.warn('TMDB_API_KEY is not set. Falling back to OMDB API.');
+      try {
+        const url = `https://www.omdbapi.com/?apikey=${OMDB_API_KEY}&s=${encodeURIComponent(query)}&type=movie`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('OMDB response not ok');
+        const data = await response.json();
+        if (data.Response === 'True' && data.Search) {
+          return data.Search.map((item: any) => ({
+            id: item.imdbID,
+            title: item.Title,
+            release_date: item.Year,
+            poster_path: item.Poster !== 'N/A' ? item.Poster : null,
+            overview: '',
+          }));
+        }
+        return [];
+      } catch (err) {
+        console.error('OMDB fallback search failed:', err);
+      }
+    }
+
+    console.warn('TMDB_API_KEY and OMDB_API_KEY are not set. Using local mock fallback.');
     const lowerQuery = query.toLowerCase();
     return MOCK_MOVIES.filter((m) =>
       m.title.toLowerCase().includes(lowerQuery) ||
@@ -136,9 +158,31 @@ export async function searchMovies(query: string): Promise<TmdbMovie[]> {
 }
 
 export async function getMovieDetails(id: string | number): Promise<MappedMovieDetail> {
-  const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
+  const isOmdbId = typeof id === 'string' && id.startsWith('tt');
 
   if (!TMDB_API_KEY) {
+    const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
+    if (OMDB_API_KEY && isOmdbId) {
+      try {
+        const url = `https://www.omdbapi.com/?apikey=${OMDB_API_KEY}&i=${id}&plot=full`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('OMDB response not ok');
+        const data = await response.json();
+        return {
+          Title: data.Title || 'N/A',
+          Year: data.Year || 'N/A',
+          Poster: data.Poster !== 'N/A' ? data.Poster : 'N/A',
+          Plot: data.Plot || 'No overview available.',
+          Genre: data.Genre || 'N/A',
+          Runtime: data.Runtime ? data.Runtime.replace(' min', '') : 'N/A',
+          id: data.imdbID || id.toString(),
+        };
+      } catch (err) {
+        console.error('OMDB fallback details failed:', err);
+      }
+    }
+
+    const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     const mock = MOCK_MOVIES.find((m) => m.id === numericId);
     if (!mock) {
       throw new Error(`Movie with ID ${id} not found in mock database`);
@@ -155,6 +199,7 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
   }
 
   try {
+    const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     const url = `https://api.themoviedb.org/3/movie/${numericId}?api_key=${TMDB_API_KEY}&language=en-US`;
     const response = await fetch(url);
     if (!response.ok) throw new Error('Network response not ok');

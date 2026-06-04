@@ -1,4 +1,4 @@
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
@@ -25,7 +25,11 @@ export default function Landing() {
   return (
     <LinearGradient colors={['#000000', '#111111']} style={{ flex: 1 }}>
       <View className="flex-1 justify-center items-center px-6">
-        <Text className="text-5xl mb-4">🎬</Text>
+        <Image
+          source={require('../assets/logo.png')}
+          className="w-48 h-48 mb-6"
+          resizeMode="contain"
+        />
         <Text className="text-4xl font-bold text-yellow-500 text-center mb-2">
           Flick Journal
         </Text>
