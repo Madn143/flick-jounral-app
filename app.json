@@ -4,6 +4,7 @@
     "slug": "flick-journal-mobile",
     "version": "1.0.0",
     "sdkVersion": "54.0.0",
+    "newArchEnabled": true,
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
