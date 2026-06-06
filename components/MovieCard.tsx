@@ -66,6 +66,21 @@ export const MovieCard = ({ movie, onPress }: MovieCardProps) => {
 
             <StarRating rating={movie.rating || 0} size={12} />
           </View>
+          
+          {movie.watch_providers && movie.watch_providers.length > 0 && (
+            <View className="flex-row mt-2 pt-2 border-t border-gray-800/60 items-center">
+              <Text className="text-[9px] text-gray-500 mr-1 uppercase">Watch On</Text>
+              <View className="flex-row gap-1">
+                {movie.watch_providers.slice(0, 3).map((provider: any) => (
+                  <Image 
+                    key={provider.provider_id} 
+                    source={{ uri: `https://image.tmdb.org/t/p/w92${provider.logo_path}` }} 
+                    style={{ width: 14, height: 14, borderRadius: 2 }} 
+                  />
+                ))}
+              </View>
+            </View>
+          )}
         </View>
       </Pressable>
     </Animated.View>

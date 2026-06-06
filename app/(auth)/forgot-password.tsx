@@ -28,8 +28,9 @@ export default function ForgotPassword() {
       setTimeout(() => {
         router.push('/(auth)/sign-in');
       }, 2000);
-    } catch (error: any) {
-      setError('Failed to send reset email. Please try again.');
+    } catch (err: any) {
+      console.error('Password reset error:', err);
+      setError(err.message || 'Failed to send reset email. Please try again.');
     } finally {
       setLoading(false);
     }

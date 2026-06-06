@@ -15,6 +15,8 @@ export interface Movie {
   memoryText?: string | null;
   memoryPhotos?: string[] | null;
   voiceNoteUrl?: string | null;
+  watch_providers?: any[] | null;
+  language?: string | null;
 }
 
 export interface OmdbSearchResult {
@@ -53,6 +55,7 @@ export interface TmdbMovieDetail {
   overview?: string;
   genres?: { id: number; name: string }[];
   runtime?: number | null;
+  original_language?: string;
 }
 
 export interface MappedMovieDetail {
@@ -62,6 +65,7 @@ export interface MappedMovieDetail {
   Plot: string;
   Genre: string;
   Runtime: string;
+  Language?: string;
   id: string;
 }
 

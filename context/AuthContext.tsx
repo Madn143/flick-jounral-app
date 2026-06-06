@@ -117,7 +117,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const credential = GoogleAuthProvider.credential(idToken);
         await signInWithCredential(auth, credential);
       } catch (error: any) {
-        // Intercept native module errors when running in Expo Go to guide the developer
+        // Intercept native module errors when running in Expo Go or misconfigured builds
+        if (error.message?.includes('DEVELOPER_ERROR')) {
+          throw new Error('DEVELOPER_ERROR: You MUST add your Android SHA-1 fingerprint to your Firebase Console under Project Settings -> Android App. Your debug SHA-1 is 5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25. After adding it, download google-services.json and rebuild the app.');
+        }
         if (error.message?.includes('GoogleSignin') || error.message?.includes('Cannot read property')) {
           throw new Error('Google Sign-In is only supported on a development build (custom client) or production app, not on Expo Go. Please run npx expo run:android or run:ios to build and test.');
         }

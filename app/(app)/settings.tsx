@@ -344,6 +344,24 @@ export default function Settings() {
           </View>
         </View>
 
+        {/* Developer Note */}
+        <Text className="text-yellow-500 font-semibold text-lg mb-3">Developer Note</Text>
+        <View className="bg-gray-900/90 border border-gray-800 rounded-2xl p-4 mb-6">
+          <Text className="text-gray-400 text-sm leading-relaxed mb-3">
+            This app is an open-source project. We welcome developers to contribute! Whether it's fixing bugs, adding new features, or improving the design, your help is appreciated.
+          </Text>
+          <Pressable
+            onPress={() => {
+              const { Linking } = require('react-native');
+              Linking.openURL('https://github.com/Madn143/flick-jounral-app');
+            }}
+            className="flex-row items-center justify-center bg-gray-800 rounded-xl py-3 border border-gray-700 active:opacity-75"
+          >
+            <MaterialCommunityIcons name="github" size={20} color="#D4AF37" />
+            <Text className="text-yellow-500 font-bold ml-2">Contribute on GitHub</Text>
+          </Pressable>
+        </View>
+
         {/* Danger Zone */}
         <Text className="text-red-500 font-semibold text-lg mb-3">Account</Text>
         <Pressable

@@ -10,7 +10,10 @@ import {
   Platform,
   Switch,
   Alert,
+  BackHandler,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
 import { Image } from 'expo-image';
@@ -83,6 +86,48 @@ export default function AddMovie() {
     }
   }, [search]);
 
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        const stored = await AsyncStorage.getItem('@movie_search_history');
+        if (stored) {
+          setSearchHistory(JSON.parse(stored));
+        }
+      } catch (err) {
+        console.error('Failed to load history', err);
+      }
+    };
+    loadHistory();
+  }, []);
+
+  const saveSearchToHistory = async (query: string) => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    try {
+      const stored = await AsyncStorage.getItem('@movie_search_history');
+      let history: string[] = stored ? JSON.parse(stored) : [];
+      history = history.filter(item => item.toLowerCase() !== q.toLowerCase());
+      history.unshift(q);
+      history = history.slice(0, 50);
+      setSearchHistory(history);
+      await AsyncStorage.setItem('@movie_search_history', JSON.stringify(history));
+    } catch (err) {
+      console.error('Failed to save history', err);
+    }
+  };
+
+  const clearSearchHistory = async () => {
+    try {
+      await AsyncStorage.removeItem('@movie_search_history');
+      setSearchHistory([]);
+    } catch (err) {
+      console.error('Failed to clear history', err);
+    }
+  };
+
   const [searchResults, setSearchResults] = useState<TmdbMovie[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedMovie, setSelectedMovie] = useState<MappedMovieDetail | null>(null);
@@ -97,6 +142,27 @@ export default function AddMovie() {
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const [voiceNoteUri, setVoiceNoteUri] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackPosition, setPlaybackPosition] = useState(0);
+  const [playbackDuration, setPlaybackDuration] = useState(0);
+
+  useEffect(() => {
+    return sound ? () => { sound.unloadAsync(); } : undefined;
+  }, [sound]);
+
+  // Handle hardware back press
+  useEffect(() => {
+    const backAction = () => {
+      if (selectedMovie) {
+        handleClear();
+        return true; // prevent default behavior
+      }
+      return false;
+    };
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [selectedMovie]);
 
   const debouncedQuery = useDebounce(searchQuery, 500);
 
@@ -123,6 +189,7 @@ export default function AddMovie() {
   }, [debouncedQuery]);
 
   const fetchMovieDetails = async (tmdbID: number | string) => {
+    saveSearchToHistory(searchQuery);
     setLoading(true);
     setError('');
     try {
@@ -209,7 +276,49 @@ export default function AddMovie() {
   };
 
   const handleRemoveVoiceNote = () => {
+    if (sound) {
+      sound.unloadAsync();
+      setSound(null);
+    }
     setVoiceNoteUri(null);
+    setIsPlaying(false);
+    setPlaybackPosition(0);
+    setPlaybackDuration(0);
+  };
+
+  const handlePlayPause = async () => {
+    if (!voiceNoteUri) return;
+    try {
+      if (sound) {
+        if (isPlaying) {
+          await sound.pauseAsync();
+        } else {
+          if (playbackPosition >= playbackDuration && playbackDuration > 0) {
+            await sound.setPositionAsync(0);
+          }
+          await sound.playAsync();
+        }
+      } else {
+        const { sound: newSound } = await Audio.Sound.createAsync(
+          { uri: voiceNoteUri },
+          { shouldPlay: true },
+          (status) => {
+            if (status.isLoaded) {
+              setPlaybackPosition(status.positionMillis);
+              setPlaybackDuration(status.durationMillis || 0);
+              setIsPlaying(status.isPlaying);
+              if (status.didJustFinish) {
+                setIsPlaying(false);
+                setPlaybackPosition(status.durationMillis || 0);
+              }
+            }
+          }
+        );
+        setSound(newSound);
+      }
+    } catch (err) {
+      console.error('Failed to play sound', err);
+    }
   };
 
   const handleAddMovie = async () => {
@@ -241,6 +350,7 @@ export default function AddMovie() {
         memoryText: memoryText.trim() || null,
         memoryPhotos: [],
         voiceNoteUrl: null,
+        language: selectedMovie.Language || null,
       });
 
       // 2. Upload photo attachments if any
@@ -294,7 +404,7 @@ export default function AddMovie() {
     setError('');
     setMemoryText('');
     setMemoryPhotos([]);
-    setVoiceNoteUri(null);
+    handleRemoveVoiceNote();
   };
 
   return (
@@ -310,12 +420,20 @@ export default function AddMovie() {
         >
           <View className="flex-row items-center mb-6">
             <Pressable
-              onPress={() => router.back()}
-              className="bg-gray-900 rounded-full p-2.5 mr-3 border border-gray-800"
+              onPress={() => {
+                if (selectedMovie) {
+                  handleClear();
+                } else {
+                  router.back();
+                }
+              }}
+              className="bg-gray-900 rounded-full p-2.5 mr-3 border border-gray-800 active:bg-gray-800"
             >
               <ChevronLeft size={20} color="#D4AF37" />
             </Pressable>
-            <Text className="text-white text-3xl font-bold">Add Movie</Text>
+            <Text className="text-white text-3xl font-bold">
+              {selectedMovie ? 'Review' : 'Add Movie'}
+            </Text>
           </View>
 
           {error && (
@@ -330,11 +448,51 @@ export default function AddMovie() {
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                onSubmitEditing={() => saveSearchToHistory(searchQuery)}
                 placeholder="Movie title..."
                 placeholderTextColor="#9CA3AF"
                 className="bg-gray-900 text-white rounded-xl p-3 border border-gray-700 mb-4 font-medium text-sm"
                 editable={!loading}
+                returnKeyType="search"
               />
+
+              {!searchQuery && searchHistory.length > 0 && (
+                <View className="mb-6 bg-black/40 rounded-xl border border-gray-900 p-2">
+                  <View className="flex-row justify-between items-center mb-2 px-2 pt-2">
+                    <Text className="text-gray-400 font-semibold text-xs uppercase tracking-wider">Recent Searches</Text>
+                    <Pressable onPress={clearSearchHistory}>
+                      <Text className="text-red-400/80 text-xs font-semibold hover:text-red-400">Clear All</Text>
+                    </Pressable>
+                  </View>
+                  {searchHistory.slice(0, showAllHistory ? undefined : 5).map((historyItem, idx) => (
+                    <Pressable
+                      key={idx}
+                      onPress={() => setSearchQuery(historyItem)}
+                      className="flex-row items-center py-3 px-2 border-b border-gray-900 active:bg-gray-900 rounded-lg"
+                    >
+                      <MaterialIcons name="history" size={20} color="#6B7280" style={{ marginRight: 12 }} />
+                      <Text className="text-gray-300 flex-1">{historyItem}</Text>
+                      <MaterialIcons name="north-west" size={14} color="#4B5563" />
+                    </Pressable>
+                  ))}
+                  {searchHistory.length > 5 && !showAllHistory && (
+                    <Pressable 
+                      onPress={() => setShowAllHistory(true)}
+                      className="py-3 items-center active:bg-gray-900 rounded-lg mt-1"
+                    >
+                      <Text className="text-yellow-500/80 text-xs font-semibold uppercase tracking-wider">Show All</Text>
+                    </Pressable>
+                  )}
+                  {searchHistory.length > 5 && showAllHistory && (
+                    <Pressable 
+                      onPress={() => setShowAllHistory(false)}
+                      className="py-3 items-center active:bg-gray-900 rounded-lg mt-1"
+                    >
+                      <Text className="text-yellow-500/80 text-xs font-semibold uppercase tracking-wider">Show Less</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
 
               {loading && searchQuery.trim().length >= 2 && (
                 <View className="mb-4">
@@ -486,14 +644,30 @@ export default function AddMovie() {
                 {/* Voice notes attachment */}
                 <Text className="text-gray-400 text-xs mb-2 uppercase tracking-wider font-semibold">Voice Note</Text>
                 {voiceNoteUri ? (
-                  <View className="flex-row items-center justify-between bg-black/50 border border-gray-800 rounded-xl p-3 mb-2">
-                    <View className="flex-row items-center">
-                      <MaterialCommunityIcons name="microphone" size={18} color="#D4AF37" className="mr-2" />
-                      <Text className="text-white text-xs font-semibold">Voice Note Recorded</Text>
+                  <View className="bg-black/50 border border-gray-800 rounded-xl p-3 mb-2">
+                    <View className="flex-row items-center justify-between mb-2">
+                      <View className="flex-row items-center">
+                        <MaterialCommunityIcons name="microphone" size={18} color="#D4AF37" className="mr-2" />
+                        <Text className="text-white text-xs font-semibold">Voice Note Recorded</Text>
+                      </View>
+                      <Pressable onPress={handleRemoveVoiceNote} className="p-1">
+                        <MaterialCommunityIcons name="trash-can-outline" size={18} color="#EF4444" />
+                      </Pressable>
                     </View>
-                    <Pressable onPress={handleRemoveVoiceNote} className="p-1">
-                      <MaterialCommunityIcons name="trash-can-outline" size={18} color="#EF4444" />
-                    </Pressable>
+                    <View className="flex-row items-center">
+                      <Pressable onPress={handlePlayPause} className="bg-yellow-500 rounded-full p-2 mr-3 active:opacity-70">
+                        <MaterialCommunityIcons name={isPlaying ? "pause" : "play"} size={20} color="#000" />
+                      </Pressable>
+                      <View className="flex-1 bg-gray-800 h-2 rounded-full overflow-hidden">
+                        <View 
+                          className="bg-yellow-500 h-full" 
+                          style={{ width: playbackDuration > 0 ? `${(playbackPosition / playbackDuration) * 100}%` : '0%' }} 
+                        />
+                      </View>
+                      <Text className="text-gray-400 text-xs ml-3 font-medium">
+                        {Math.floor(playbackPosition / 1000)}s / {Math.floor(playbackDuration / 1000)}s
+                      </Text>
+                    </View>
                   </View>
                 ) : (
                   <Pressable

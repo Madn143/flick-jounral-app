@@ -5,46 +5,15 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal",
-      "env": {
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyAysZh8cKA_DBMXibCx9-qfV6JOvEBFzF8",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "movie-journal-2117f.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "movie-journal-2117f",
-        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "movie-journal-2117f.firebasestorage.app",
-        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "869437735377",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:869437735377:web:4439ae5315ba4591abe0f0",
-        "EXPO_PUBLIC_OMDB_API_KEY": "e38636d9",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "869437735377-8iq6cign6vt5an2pqpqep25oq9ri872l.apps.googleusercontent.com"
-      }
+      "distribution": "internal"
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyAysZh8cKA_DBMXibCx9-qfV6JOvEBFzF8",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "movie-journal-2117f.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "movie-journal-2117f",
-        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "movie-journal-2117f.firebasestorage.app",
-        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "869437735377",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:869437735377:web:4439ae5315ba4591abe0f0",
-        "EXPO_PUBLIC_OMDB_API_KEY": "e38636d9",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "869437735377-8iq6cign6vt5an2pqpqep25oq9ri872l.apps.googleusercontent.com"
       }
     },
-    "production": {
-      "env": {
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyAysZh8cKA_DBMXibCx9-qfV6JOvEBFzF8",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "movie-journal-2117f.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "movie-journal-2117f",
-        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "movie-journal-2117f.firebasestorage.app",
-        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "869437735377",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:869437735377:web:4439ae5315ba4591abe0f0",
-        "EXPO_PUBLIC_OMDB_API_KEY": "e38636d9",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "869437735377-8iq6cign6vt5an2pqpqep25oq9ri872l.apps.googleusercontent.com"
-      }
-    }
+    "production": {}
   },
   "submit": {
     "production": {}

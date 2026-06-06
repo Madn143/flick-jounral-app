@@ -15,7 +15,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, limit, doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { getRecommendationsByGenre } from '@/lib/tmdb';
+import { getAdvancedRecommendations } from '@/lib/tmdb';
 import { MovieCard } from '@/components/MovieCard';
 import { StarRating } from '@/components/StarRating';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -52,7 +52,7 @@ export default function RecommendationsScreen() {
   const [loadingSocial, setLoadingSocial] = useState(false);
 
   // Recommendations state
-  const [genreRecommendations, setGenreRecommendations] = useState<{ [genre: string]: any[] }>({});
+  const [flatRecommendations, setFlatRecommendations] = useState<any[]>([]);
   const [loadingRecommendations, setLoadingRecommendations] = useState(false);
 
   // 1. Listen to current user's profile to track following list
@@ -111,22 +111,43 @@ export default function RecommendationsScreen() {
     fetchSocialFeed();
   }, [currentUserProfile]);
 
-  // 3. Derive top 2 genres and fetch algorithmic recommendations
+  // 3. Analytics Engine
   const genreCounts: { [key: string]: number } = {};
+  const languageCounts: { [key: string]: number } = {};
+  let totalYears = 0;
+  let validYearsCount = 0;
+
   movies.forEach((movie) => {
+    // Weight favorites
+    const weight = movie.isFavorite ? 3 : 1;
+
     if (movie.genre) {
-      // Handle comma-separated genres (OMDB style)
       const list = movie.genre.split(',').map((g) => g.trim());
       list.forEach((g) => {
-        genreCounts[g] = (genreCounts[g] || 0) + 1;
+        genreCounts[g] = (genreCounts[g] || 0) + weight;
       });
+    }
+
+    if (movie.year) {
+      totalYears += movie.year;
+      validYearsCount += 1;
+    }
+
+    if (movie.language) {
+      languageCounts[movie.language] = (languageCounts[movie.language] || 0) + weight;
     }
   });
 
   const topGenres = Object.entries(genreCounts)
     .sort(([, a], [, b]) => b - a)
-    .slice(0, 2)
+    .slice(0, 3)
     .map(([genre]) => genre);
+
+  const topLanguage = Object.entries(languageCounts)
+    .sort(([, a], [, b]) => b - a)
+    .map(([lang]) => lang)[0] || null;
+
+  const averageYear = validYearsCount > 0 ? Math.round(totalYears / validYearsCount) : null;
 
   useEffect(() => {
     if (topGenres.length === 0) return;
@@ -134,14 +155,19 @@ export default function RecommendationsScreen() {
     const fetchRecommendations = async () => {
       setLoadingRecommendations(true);
       try {
-        const recs: { [genre: string]: any[] } = {};
-        await Promise.all(
-          topGenres.map(async (genre) => {
-            const results = await getRecommendationsByGenre(genre);
-            recs[genre] = results.slice(0, 6);
-          })
-        );
-        setGenreRecommendations(recs);
+        const results = await getAdvancedRecommendations({ topGenres, averageYear, topLanguage });
+        
+        // Remove duplicates if any
+        const allRecsMap = new Map();
+        results.forEach((item: any) => {
+          if (!allRecsMap.has(item.id)) {
+            // Pick the first genre match as primary for UI display
+            const itemGenre = item.genres ? item.genres[0]?.name : (topGenres[0] || 'Recommended');
+            allRecsMap.set(item.id, { ...item, genre: itemGenre });
+          }
+        });
+
+        setFlatRecommendations(Array.from(allRecsMap.values()));
       } catch (err) {
         console.error('Error fetching recommendations:', err);
       } finally {
@@ -315,10 +341,7 @@ export default function RecommendationsScreen() {
 
         {/* Recommendations Tab Content */}
         {activeTab === 'RECOMMENDATIONS' && (
-          <ScrollView
-            className="flex-1 px-4"
-            contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-          >
+          <View className="flex-1">
             {loadingRecommendations ? (
               <View className="py-20 justify-center items-center">
                 <ActivityIndicator size="large" color="#D4AF37" />
@@ -335,60 +358,58 @@ export default function RecommendationsScreen() {
                 Log and tag genres to receive suggestions.
               </Text>
             ) : (
-              topGenres.map((genre) => (
-                <View key={genre} className="mb-6">
-                  <Text className="text-yellow-500 text-lg font-bold mb-3">
-                    Because you watch {genre}
-                  </Text>
-                  
-                  {genreRecommendations[genre]?.length > 0 ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                      {genreRecommendations[genre].map((item, idx) => {
-                        // Map TmdbMovie format into mock Movie object structure for MovieCard rendering
-                        const mappedMovie = {
-                          id: item.id.toString(),
-                          userId: '',
-                          title: item.title,
-                          year: item.release_date ? parseInt(item.release_date.split('-')[0], 10) : null,
-                          poster: item.poster_path
-                            ? item.poster_path.startsWith('http')
-                              ? item.poster_path
-                              : `https://image.tmdb.org/t/p/w342${item.poster_path}`
-                            : null,
-                          plot: item.overview || null,
-                          genre: genre,
-                          runtime: null,
-                          rating: null,
-                          review: null,
-                          isFavorite: false,
-                          createdAt: '',
-                          updatedAt: '',
-                        };
+              <FlatList
+                data={flatRecommendations}
+                numColumns={2}
+                keyExtractor={(item) => item.id.toString()}
+                contentContainerStyle={{ paddingBottom: insets.bottom + 40, paddingHorizontal: 8 }}
+                ListHeaderComponent={
+                  <View className="px-2 mb-4 mt-2">
+                    <Text className="text-yellow-500 text-lg font-bold">
+                      Based on your favorites & history
+                    </Text>
+                  </View>
+                }
+                renderItem={({ item }) => {
+                  const mappedMovie = {
+                    id: item.id.toString(),
+                    userId: '',
+                    title: item.title,
+                    year: item.release_date ? parseInt(item.release_date.split('-')[0], 10) : null,
+                    poster: item.poster_path
+                      ? item.poster_path.startsWith('http')
+                        ? item.poster_path
+                        : `https://image.tmdb.org/t/p/w342${item.poster_path}`
+                      : null,
+                    plot: item.overview || null,
+                    genre: item.genre,
+                    runtime: null,
+                    rating: null,
+                    review: null,
+                    isFavorite: false,
+                    createdAt: '',
+                    updatedAt: '',
+                    watch_providers: item.watch_providers,
+                  };
 
-                        return (
-                          <View key={item.id} style={{ width: 140 }} className="mr-3">
-                            <MovieCard
-                              movie={mappedMovie as any}
-                              onPress={() =>
-                                router.push({
-                                  pathname: '/(app)/add-movie',
-                                  params: { search: item.title },
-                                })
-                              }
-                            />
-                          </View>
-                        );
-                      })}
-                    </ScrollView>
-                  ) : (
-                    <View className="h-44 bg-gray-900/40 rounded-2xl justify-center items-center">
-                      <ActivityIndicator size="small" color="#D4AF37" />
-                    </View>
-                  )}
-                </View>
-              ))
+                  return (
+                    <MovieCard
+                      movie={mappedMovie as any}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/preview/[id]',
+                          params: { 
+                            id: mappedMovie.id,
+                            movie: JSON.stringify(mappedMovie) 
+                          },
+                        })
+                      }
+                    />
+                  );
+                }}
+              />
             )}
-          </ScrollView>
+          </View>
         )}
       </View>
     </LinearGradient>

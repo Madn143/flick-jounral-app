@@ -1,9 +1,16 @@
+export interface WatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string;
+}
+
 export interface TmdbMovie {
   id: number | string;
   title: string;
   release_date?: string;
   poster_path?: string | null;
   overview?: string;
+  watch_providers?: WatchProvider[];
 }
 
 export interface TmdbMovieDetail {
@@ -39,6 +46,9 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets, is offered a chance to regain his old life as payment for a task considered to be impossible: "inception", the implantation of another person\'s idea into a target\'s subconscious.',
     genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }, { id: 12, name: 'Adventure' }],
     runtime: 148,
+    watch_providers: [
+      { provider_id: 8, provider_name: "Netflix", logo_path: "/t2yyOv40HZeVlLjVrCsPhnqZ3lU.jpg" }
+    ]
   },
   {
     id: 102,
@@ -49,6 +59,9 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'Batman raises the stakes in his war on crime. With the help of Lt. Jim Gordon and District Attorney Harvey Dent, Batman sets out to dismantle the remaining criminal organizations that plague the streets. The partnership proves to be effective, but they soon find themselves prey to a reign of chaos unleashed by a rising criminal mastermind known to the terrified citizens of Gotham as the Joker.',
     genres: [{ id: 28, name: 'Action' }, { id: 80, name: 'Crime' }, { id: 18, name: 'Drama' }],
     runtime: 152,
+    watch_providers: [
+      { provider_id: 1899, provider_name: "Max", logo_path: "/6Q3ZYx2RERihLILmWbRmAVXhA5.jpg" }
+    ]
   },
   {
     id: 103,
@@ -59,6 +72,10 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel and conquer the vast distances involved in an interstellar voyage.',
     genres: [{ id: 12, name: 'Adventure' }, { id: 18, name: 'Drama' }, { id: 878, name: 'Science Fiction' }],
     runtime: 169,
+    watch_providers: [
+      { provider_id: 9, provider_name: "Amazon Prime Video", logo_path: "/dQeAar5H991VYporEjUspolDarG.jpg" },
+      { provider_id: 531, provider_name: "Paramount+", logo_path: "/h5DcR0J2EESLitnhR8xNuxA3FZX.jpg" }
+    ]
   },
   {
     id: 104,
@@ -69,6 +86,9 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'A burger-loving hitman, his philosophical partner, a drug-addled gangster\'s moll, and a washed-up boxer converge in this sprawling, comedic crime caper. Their adventures unfurl in three stories that ingeniously trip back and forth in time.',
     genres: [{ id: 53, name: 'Thriller' }, { id: 80, name: 'Crime' }],
     runtime: 154,
+    watch_providers: [
+      { provider_id: 1899, provider_name: "Max", logo_path: "/6Q3ZYx2RERihLILmWbRmAVXhA5.jpg" }
+    ]
   },
   {
     id: 105,
@@ -79,6 +99,9 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'Set in the 22nd century, The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.',
     genres: [{ id: 28, name: 'Action' }, { id: 878, name: 'Science Fiction' }],
     runtime: 136,
+    watch_providers: [
+      { provider_id: 1899, provider_name: "Max", logo_path: "/6Q3ZYx2RERihLILmWbRmAVXhA5.jpg" }
+    ]
   },
   {
     id: 106,
@@ -89,6 +112,9 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'In the 22nd century, a paraplegic Marine is dispatched to the moon Pandora on a unique mission, but becomes torn between following his orders and protecting the world he feels is his home.',
     genres: [{ id: 28, name: 'Action' }, { id: 12, name: 'Adventure' }, { id: 14, name: 'Fantasy' }, { id: 878, name: 'Science Fiction' }],
     runtime: 162,
+    watch_providers: [
+      { provider_id: 337, provider_name: "Disney+", logo_path: "/7rwgEs15tFwyR9NPQ5apa0hZz16.jpg" }
+    ]
   },
   {
     id: 107,
@@ -99,15 +125,42 @@ const MOCK_MOVIES: (TmdbMovieDetail & { poster: string })[] = [
     overview: 'In the year 180, the Death of Emperor Marcus Aurelius throws the Roman Empire into chaos. Maximus is one of the Roman army\'s most capable and trusted generals and a key advisor to the Emperor. As Marcus\' devious son Commodus ascends to the throne, Maximus is set to be executed. He escapes, but is captured by slave traders. Renamed Gladiator, Maximus rises through the ranks of the arena to avenge the murders of his family and his Emperor.',
     genres: [{ id: 28, name: 'Action' }, { id: 12, name: 'Adventure' }, { id: 18, name: 'Drama' }],
     runtime: 155,
+    watch_providers: [
+      { provider_id: 531, provider_name: "Paramount+", logo_path: "/h5DcR0J2EESLitnhR8xNuxA3FZX.jpg" }
+    ]
   }
 ];
+
+export const TMDB_GENRE_MAP: { [key: string]: number } = {
+  Action: 28,
+  Adventure: 12,
+  Animation: 16,
+  Comedy: 35,
+  Crime: 80,
+  Documentary: 99,
+  Drama: 18,
+  Family: 10751,
+  Fantasy: 14,
+  History: 36,
+  Horror: 27,
+  Music: 10402,
+  Mystery: 9648,
+  Romance: 10749,
+  Science_Fiction: 878,
+  Sci_Fi: 878,
+  Thriller: 53,
+  War: 10752,
+  Western: 37,
+};
+
+let isTmdbKeyValid = true;
 
 export async function searchMovies(query: string): Promise<TmdbMovie[]> {
   if (!query || query.trim().length < 2) {
     return [];
   }
 
-  if (!TMDB_API_KEY) {
+  if (!TMDB_API_KEY || !isTmdbKeyValid) {
     const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
     if (OMDB_API_KEY) {
       console.warn('TMDB_API_KEY is not set. Falling back to OMDB API.');
@@ -148,7 +201,14 @@ export async function searchMovies(query: string): Promise<TmdbMovie[]> {
   try {
     const url = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=en-US&page=1`;
     const response = await fetch(url);
-    if (!response.ok) throw new Error('Network response not ok');
+    if (!response.ok) {
+      if (response.status === 401) {
+        console.warn('TMDB API Key is invalid. Falling back to OMDB/Mocks.');
+        isTmdbKeyValid = false;
+        return searchMovies(query);
+      }
+      throw new Error('Network response not ok');
+    }
     const data = await response.json();
     return data.results || [];
   } catch (error) {
@@ -160,7 +220,7 @@ export async function searchMovies(query: string): Promise<TmdbMovie[]> {
 export async function getMovieDetails(id: string | number): Promise<MappedMovieDetail> {
   const isOmdbId = typeof id === 'string' && id.startsWith('tt');
 
-  if (!TMDB_API_KEY) {
+  if (!TMDB_API_KEY || !isTmdbKeyValid) {
     const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
     if (OMDB_API_KEY && isOmdbId) {
       try {
@@ -175,6 +235,7 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
           Plot: data.Plot || 'No overview available.',
           Genre: data.Genre || 'N/A',
           Runtime: data.Runtime ? data.Runtime.replace(' min', '') : 'N/A',
+          Language: data.Language ? data.Language.split(',')[0].trim().substring(0, 2).toLowerCase() : undefined,
           id: data.imdbID || id.toString(),
         };
       } catch (err) {
@@ -194,6 +255,7 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
       Plot: mock.overview || 'No overview available.',
       Genre: mock.genres ? mock.genres.map((g) => g.name).join(', ') : 'N/A',
       Runtime: mock.runtime ? `${mock.runtime}` : 'N/A',
+      Language: 'en',
       id: mock.id.toString(),
     };
   }
@@ -202,7 +264,13 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
     const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     const url = `https://api.themoviedb.org/3/movie/${numericId}?api_key=${TMDB_API_KEY}&language=en-US`;
     const response = await fetch(url);
-    if (!response.ok) throw new Error('Network response not ok');
+    if (!response.ok) {
+      if (response.status === 401) {
+        isTmdbKeyValid = false;
+        return getMovieDetails(id);
+      }
+      throw new Error('Network response not ok');
+    }
     const data: TmdbMovieDetail = await response.json();
 
     return {
@@ -212,6 +280,7 @@ export async function getMovieDetails(id: string | number): Promise<MappedMovieD
       Plot: data.overview || 'No overview available.',
       Genre: data.genres ? data.genres.map((g) => g.name).join(', ') : 'N/A',
       Runtime: data.runtime ? `${data.runtime}` : 'N/A',
+      Language: data.original_language,
       id: data.id.toString(),
     };
   } catch (error) {
@@ -253,6 +322,24 @@ const staticRecommendations: { [key: string]: Array<{ title: string; year: strin
   ],
 };
 
+export async function getMovieWatchProviders(movieId: number | string, countryCode: string = 'US'): Promise<WatchProvider[]> {
+  if (!TMDB_API_KEY) return [];
+  try {
+    const url = `https://api.themoviedb.org/3/movie/${movieId}/watch/providers?api_key=${TMDB_API_KEY}`;
+    const response = await fetch(url);
+    if (!response.ok) return [];
+    const data = await response.json();
+    const countryData = data.results?.[countryCode];
+    if (countryData && countryData.flatrate) {
+      return countryData.flatrate;
+    }
+    return [];
+  } catch (err) {
+    console.error('Failed fetching watch providers:', err);
+    return [];
+  }
+}
+
 export async function getRecommendationsByGenre(genre: string): Promise<TmdbMovie[]> {
   if (!TMDB_API_KEY) {
     const OMDB_API_KEY = process.env.EXPO_PUBLIC_OMDB_API_KEY;
@@ -289,43 +376,102 @@ export async function getRecommendationsByGenre(genre: string): Promise<TmdbMovi
       release_date: m.release_date,
       poster_path: m.poster_path,
       overview: m.overview,
+      watch_providers: m.watch_providers,
     }));
   }
 
   // TMDB API path
   try {
-    const genreMap: { [key: string]: number } = {
-      Action: 28,
-      Adventure: 12,
-      Animation: 16,
-      Comedy: 35,
-      Crime: 80,
-      Documentary: 99,
-      Drama: 18,
-      Family: 10751,
-      Fantasy: 14,
-      History: 36,
-      Horror: 27,
-      Music: 10402,
-      Mystery: 9648,
-      Romance: 10749,
-      Science_Fiction: 878,
-      Sci_Fi: 878,
-      Thriller: 53,
-      War: 10752,
-      Western: 37,
-    };
     const key = genre.replace(/[- ]/g, '_');
-    const genreId = genreMap[key] || genreMap[genre];
+    const genreId = TMDB_GENRE_MAP[key] || TMDB_GENRE_MAP[genre];
     if (!genreId) return [];
 
     const url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&with_genres=${genreId}&language=en-US&sort_by=popularity.desc&page=1`;
     const response = await fetch(url);
     if (!response.ok) throw new Error('TMDB discover response not ok');
     const data = await response.json();
-    return data.results || [];
+    const results = data.results || [];
+    
+    // Fetch watch providers for the top results to avoid too many requests
+    const resultsWithProviders = await Promise.all(
+      results.slice(0, 10).map(async (movie: any) => {
+        const providers = await getMovieWatchProviders(movie.id);
+        return { ...movie, watch_providers: providers };
+      })
+    );
+    return resultsWithProviders;
   } catch (err) {
     console.error('TMDB discover failed:', err);
+    return [];
+  }
+}
+
+export interface RecommendationPreferences {
+  topGenres: string[];
+  averageYear: number | null;
+  topLanguage?: string | null;
+}
+
+export async function getAdvancedRecommendations(prefs: RecommendationPreferences): Promise<TmdbMovie[]> {
+  if (!TMDB_API_KEY || !isTmdbKeyValid) {
+    // Final fallback to mock movies filtered by any of the top genres
+    const genreKeys = prefs.topGenres.map(g => g.toLowerCase());
+    return MOCK_MOVIES.filter(m => 
+      m.genres?.some(g => genreKeys.includes(g.name.toLowerCase()))
+    ).map(m => ({
+      id: m.id,
+      title: m.title,
+      release_date: m.release_date,
+      poster_path: m.poster_path,
+      overview: m.overview,
+      watch_providers: m.watch_providers,
+    }));
+  }
+
+  try {
+    const genreIds = prefs.topGenres
+      .map(g => TMDB_GENRE_MAP[g.replace(/[- ]/g, '_')] || TMDB_GENRE_MAP[g])
+      .filter(Boolean);
+
+    let url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&language=en-US&sort_by=popularity.desc&page=1`;
+    
+    if (genreIds.length > 0) {
+      // Use OR for genres to get a wider net, e.g. 28|12
+      url += `&with_genres=${genreIds.join('|')}`;
+    }
+
+    if (prefs.averageYear) {
+      // Target movies within a 5 year range of their average
+      const startYear = prefs.averageYear - 5;
+      const endYear = prefs.averageYear + 5;
+      url += `&primary_release_date.gte=${startYear}-01-01&primary_release_date.lte=${endYear}-12-31`;
+    }
+
+    if (prefs.topLanguage) {
+      url += `&with_original_language=${prefs.topLanguage}`;
+    }
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      if (response.status === 401) {
+        isTmdbKeyValid = false;
+        return getAdvancedRecommendations(prefs);
+      }
+      throw new Error('TMDB advanced discover response not ok');
+    }
+    const data = await response.json();
+    const results = data.results || [];
+    
+    // Fetch watch providers for the top results to avoid too many requests
+    const resultsWithProviders = await Promise.all(
+      results.slice(0, 10).map(async (movie: any) => {
+        const providers = await getMovieWatchProviders(movie.id);
+        return { ...movie, watch_providers: providers };
+      })
+    );
+    return resultsWithProviders;
+  } catch (err) {
+    console.error('TMDB advanced discover failed:', err);
     return [];
   }
 }
