@@ -34,6 +34,7 @@
     },
     "android": {
       "package": "com.madan.flickjournal",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"

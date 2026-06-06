@@ -15,8 +15,7 @@ import { useState, useEffect } from 'react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 export default function Profile() {
@@ -62,37 +61,33 @@ export default function Profile() {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.7,
+        quality: 0.4,
+        base64: true,
       });
 
-      if (!result.canceled && result.assets[0].uri) {
-        uploadAvatarImage(result.assets[0].uri);
+      if (!result.canceled && result.assets[0].base64) {
+        const base64Data = `data:image/jpeg;base64,${result.assets[0].base64}`;
+        uploadAvatarImage(base64Data);
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to pick image');
     }
   };
 
-  const uploadAvatarImage = async (uri: string) => {
+  const uploadAvatarImage = async (base64Data: string) => {
     if (!user) return;
     setSaving(true);
     try {
-      const response = await fetch(uri);
-      const blob = await response.blob();
-      const fileRef = ref(storage, `users/${user.uid}/avatar.jpg`);
-      await uploadBytes(fileRef, blob);
-      const downloadUrl = await getDownloadURL(fileRef);
-      setAvatarUrl(downloadUrl);
-
       const userDocRef = doc(db, 'users', user.uid);
-      await updateDoc(userDocRef, { avatarUrl: downloadUrl });
+      await updateDoc(userDocRef, { avatarUrl: base64Data });
+      setAvatarUrl(base64Data);
       Alert.alert('Success', 'Avatar updated successfully!');
     } catch (err) {
       console.error(err);
-      Alert.alert('Error', 'Failed to upload avatar image');
+      Alert.alert('Error', 'Failed to save avatar image');
     } finally {
       setSaving(false);
     }

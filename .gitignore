@@ -12,3 +12,7 @@ web-build/
 .env
 .env.local
 .DS_Store
+google-services.json
+serviceAccountKey.json
+movie-journal-*.json
+*.keystore
